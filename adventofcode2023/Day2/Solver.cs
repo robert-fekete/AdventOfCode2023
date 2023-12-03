@@ -47,73 +47,27 @@ namespace adventofcode2023.Day2
         public string ExecuteFirst(IEnumerable<string> input)
         {
             var games = Parse(input);
-            var maxCubes = new Dictionary<string, int>()
-            {
-                {"red", 12},
-                {"green", 13},
-                {"blue", 14},
-            };
+            var maxCubes = new CubeSet(12, 13, 14);
 
-            var result = 0;
-            foreach (var id in games.Keys)
-            {
-                var isValid = true;
-                foreach (var reveal in games[id]) 
-                {
-                    foreach(var color in reveal.Keys)
-                    {
-                        if (reveal[color] > maxCubes[color])
-                        {
-                            isValid = false;
-                            break;
-                        }
-                    }
-                }
-                if (isValid)
-                {
-                    result += id;
-                }
-            }
-
-            return result.ToString();
+            return games.Where(g => g.IsPossibleGame(maxCubes)).Sum(g => g.Id).ToString();
         }
 
         public string ExecuteSecond(IEnumerable<string> input)
         {
             var games = Parse(input);
-            var result = 0;
-            foreach (var id in games.Keys)
-            {
-                var maxCubes = new Dictionary<string, int>()
-                {
-                    {"red", 0},
-                    {"green", 0},
-                    {"blue", 0},
-                };
-                foreach (var reveal in games[id])
-                {
-                    foreach (var color in reveal.Keys)
-                    {
-                        if (reveal[color] > maxCubes[color])
-                        {
-                            maxCubes[color] = reveal[color];
-                        }
-                    }
-                }
-                result += maxCubes.Values.Aggregate(1, (acc, current) => acc * current);
-            }
-            return result.ToString();
+            
+            return games.Select(g => g.GetMinimumCoverage()).Sum(c => c.GetPower()).ToString();
         }
 
-        private static Dictionary<int, IEnumerable<Dictionary<string, int>>> Parse(IEnumerable<string> input)
+        private static IEnumerable<Game> Parse(IEnumerable<string> input)
         {
-            var result = new Dictionary<int, IEnumerable<Dictionary<string, int>>>();
+            var games = new List<Game>();
             foreach (var line in input)
             {
                 var lineParts = line.Split(":");
                 var id = int.Parse(lineParts[0].Split(" ")[1]);
                 var gameParts = lineParts[1].Trim().Split(";");
-                var games = new List<Dictionary<string, int>>();
+                var reveals = new List<CubeSet>();
                 foreach (var game in gameParts)
                 {
                     var cubeParts = game.Trim().Split(",");
@@ -123,12 +77,12 @@ namespace adventofcode2023.Day2
                         var parts = cube.Trim().Split(" ");
                         cubes[parts[1]] = int.Parse(parts[0]);
                     }
-                    games.Add(cubes);
+                    reveals.Add(new CubeSet(cubes.GetValueOrDefault("red", 0), cubes.GetValueOrDefault("green", 0), cubes.GetValueOrDefault("blue", 0)));
                 }
-                result.Add(id, games);
+                games.Add(new Game(id, reveals));
             }
 
-            return result;
+            return games;
         }
     }
 }
