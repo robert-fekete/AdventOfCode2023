@@ -1,4 +1,5 @@
 ﻿using AdventOfCode.Framework;
+using adventofcode2023.Day3.Graph;
 
 namespace adventofcode2023.Day3
 {
@@ -55,143 +56,107 @@ namespace adventofcode2023.Day3
 
         public string ExecuteFirst(IEnumerable<string> input)
         {
-            var schematic = new List<string>(input);
-            var deltas = new[] { (0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (-1, 1), (1, -1), (-1, -1) };
-            var engineParts = new List<int>();
-            var digits = new Stack<int>();
-            var isNumber = false;
-            var isEnginePart = false;
-            for (int row = 0; row < schematic.Count; row++)
+            var graph = ParseGraph(input);
+            var numberNodes = graph.GetNumberNodes();
+
+            var total = 0;
+            foreach (var node in numberNodes)
             {
-                for (int col = 0; col < schematic[row].Length; col++)
+                if (node.IsEnginePart)
                 {
-                    if (char.IsDigit(schematic[row][col]))
-                    {
-                        isNumber = true;
-                        digits.Push(schematic[row][col] - '0');
-                        foreach((var dr, var dc) in deltas)
-                        {
-                            if (row + dr >= schematic.Count || row + dr < 0 || col + dc >= schematic[row + dr].Length || col + dc < 0)
-                            {
-                                // Out of bounds
-                            }
-                            else
-                            {
-                                var value = schematic[row + dr][col + dc];
-                                if (IsSymbol(value))
-                                {
-                                    isEnginePart = true;
-                                }
-                            }
-                        }
-                    }
-                    else
-                    {
-                        if (isNumber)
-                        {
-                            if (isEnginePart)
-                            {
-                                var engineNumber = 0;
-                                var factor = 1;
-                                while (digits.Any())
-                                {
-                                    engineNumber += digits.Pop() * factor;
-                                    factor *= 10;
-                                }
-                                engineParts.Add(engineNumber);
-                            }
-                            isNumber = false;
-                            isEnginePart = false;
-                            digits.Clear();
-                        }
-                        else
-                        {
-                            // No op
-                        }
-                    }
+                    total += node.Value;
                 }
             }
 
-            return engineParts.Sum().ToString();
-        }
-
-        private bool IsSymbol(char value)
-        {
-            return value != '.' && !char.IsDigit(value) && !char.IsLetter(value);
+            return total.ToString();
         }
 
         public string ExecuteSecond(IEnumerable<string> input)
         {
-            var schematics = new List<string>(input);
-            var deltas = new[] { (0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (-1, 1), (1, -1), (-1, -1) };
-            var gears = new Dictionary<(int, int), List<int>>();
-            var digits = new Stack<int>();
-            var isNumber = false;
-            var isGearAdjacent = false;
-            var gearPosition = (0, 0);
-            for (int row = 0; row < schematics.Count; row++)
+            var graph = ParseGraph(input);
+            var symbolNodes = graph.GetSymbolNodes();
+
+            var total = 0;
+            foreach (var node in symbolNodes)
             {
-                for (int col = 0; col < schematics[row].Length; col++)
+                if (node.IsGear)
                 {
-                    if (char.IsDigit(schematics[row][col]))
+                    total += node.GetGearRatio();
+                }
+            }
+
+            return total.ToString();
+        }
+
+        private static Graph.Graph ParseGraph(IEnumerable<string> input)
+        {
+            var isNumber = false;
+            var graph = new Graph.Graph();
+            var numberNodes = new List<NumberNode>();
+            var symbolNodes = new List<SymbolNode>();
+            var digits = new Stack<(int, (int, int))>();
+            var row = 0;
+            foreach(var line in input)
+            {
+                for (int col = 0; col < line.Length; col++)
+                {
+                    var value = line[col];
+                    if (char.IsDigit(value))
                     {
                         isNumber = true;
-                        digits.Push(schematics[row][col] - '0');
-                        foreach ((var dr, var dc) in deltas)
-                        {
-                            if (row + dr >= schematics.Count || row + dr < 0 || col + dc >= schematics[row + dr].Length || col + dc < 0)
-                            {
-                                // Out of bounds
-                            }
-                            else
-                            {
-                                var value = schematics[row + dr][col + dc];
-                                if (IsGear(value))
-                                {
-                                    isGearAdjacent = true;
-                                    gearPosition = (row + dr, col + dc);
-                                }
-                            }
-                        }
+                        digits.Push((value - '0', (row, col)));
                     }
                     else
                     {
                         if (isNumber)
                         {
-                            if (isGearAdjacent)
-                            {
-                                var partNumber = 0;
-                                var factor = 1;
-                                while (digits.Any())
-                                {
-                                    partNumber += digits.Pop() * factor;
-                                    factor *= 10;
-                                }
-                                if (!gears.ContainsKey(gearPosition))
-                                {
-                                    gears[gearPosition] = new List<int>();
-                                }
-                                gears[gearPosition].Add(partNumber);
-                            }
-                            isNumber = false;
-                            isGearAdjacent = false;
-                            gearPosition = (0, 0);
+                            var position = digits.Select(t => t.Item2).ToArray();
+                            var number = GetNumber(digits);
+
+                            var node = new NumberNode(number, position, graph);
+                            numberNodes.Add(node);
+
                             digits.Clear();
+                            isNumber = false;
                         }
-                        else
+
+                        if (value != '.')
                         {
-                            // No op
+                            var isGearSymbol = value == '*';
+                            var node = new SymbolNode(isGearSymbol, (row, col), graph);
+                            symbolNodes.Add(node);
                         }
+                    }
+                }
+
+                row++;
+            }
+
+            foreach(var symbolNode in symbolNodes)
+            {
+                foreach(var numberNode in numberNodes)
+                {
+                    if (symbolNode.IsConnectedTo(numberNode))
+                    {
+                        graph.AddEdge(numberNode, symbolNode);
                     }
                 }
             }
 
-            return gears.Where(g => g.Value.Count == 2).Sum(g => g.Value[0] * g.Value[1]).ToString();
+            return graph;
         }
 
-        private bool IsGear(char value)
+        private static int GetNumber(Stack<(int, (int, int))> digits)
         {
-            return value == '*';
+            var number = 0;
+            var factor = 1;
+            while (digits.Any())
+            {
+                number += digits.Pop().Item1 * factor;
+                factor *= 10;
+            }
+
+            return number;
         }
     }
 }
