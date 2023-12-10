@@ -1,0 +1,21 @@
+﻿namespace adventofcode2023.Day10.Pipelines
+{
+    internal class DownRightTurnPipe : Pipe
+    {
+        public DownRightTurnPipe()
+            : base(new Vector(0, 1), new Vector(1, 0))
+        { }
+
+        public override void Rotate(Vector direction, Vector other)
+        {
+            if (oneDirection.Inflow == direction)
+            {
+                other.RotateLeft();
+            }
+            else
+            {
+                other.RotateRight();
+            }
+        }
+    }
+}
